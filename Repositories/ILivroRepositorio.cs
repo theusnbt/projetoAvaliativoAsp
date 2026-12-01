@@ -7,5 +7,6 @@ namespace projetoAvaliativoCidade.Repositories
         void Inserir(LivroModel livro);
         List<LivroModel> Listar();
         bool Atualizar(LivroModel livro);
+        bool IsbnExiste(string isbn);
     }
 }

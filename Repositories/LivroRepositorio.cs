@@ -1,65 +1,79 @@
-﻿using projetoAvaliativoCidade.Models;
-using MySql.Data.MySqlClient;
+﻿using MySql.Data.MySqlClient;
+using projetoAvaliativoCidade.Models;
 
 namespace projetoAvaliativoCidade.Repositories
 {
-    public class LivroRepositorio
+    public class LivroRepositorio : ILivroRepositorio
     {
         private readonly string _connectionString;
-        public LivroRepositorio(string connectionString)
+
+        public LivroRepositorio(IConfiguration configuration)
         {
-            _connectionString = connectionString;
+            _connectionString = configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
         }
+
         public void Inserir(LivroModel livro)
         {
-            using (var connection = new MySqlConnection(_connectionString))
-            {
-                connection.Open();
-                var query = "INSERT INTO livros (Isbn, Nome, Descricao, Valor) VALUES (@Isbn, @Nome, @Descricao, @Valor)";
-                using (var command = new MySqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue("@Isbn", livro.Isbn);
-                    command.Parameters.AddWithValue("@Nome", livro.Nome);
-                    command.Parameters.AddWithValue("@Descricao", livro.Descricao ?? string.Empty);
-                    command.Parameters.AddWithValue("@Valor", livro.Valor);
-                    command.ExecuteNonQuery();
-                }
-            }
+            using var conexao = new MySqlConnection(_connectionString);
+            conexao.Open();
+
+            var sql = "INSERT INTO tbLivro (isbn, nome, descricao, valor) VALUES (@isbn, @nome, @descricao, @valor)";
+            using var cmd = new MySqlCommand(sql, conexao);
+            cmd.Parameters.AddWithValue("@isbn", livro.Isbn);
+            cmd.Parameters.AddWithValue("@nome", livro.Nome);
+            cmd.Parameters.AddWithValue("@descricao", (object?)livro.Descricao ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@valor", livro.Valor);
+            cmd.ExecuteNonQuery();
         }
+
         public List<LivroModel> Listar()
         {
             var livros = new List<LivroModel>();
-            using (var connection = new MySqlConnection(_connectionString))
+
+            using var conexao = new MySqlConnection(_connectionString);
+            conexao.Open();
+
+            var sql = "SELECT id, isbn, nome, descricao, valor FROM tbLivro ORDER BY nome";
+            using var cmd = new MySqlCommand(sql, conexao);
+            using var reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                connection.Open();
-                var query = "SELECT Id, Isbn, Nome, Descricao, Valor FROM livros";
-                using (var command = new MySqlCommand(query, connection))
+                livros.Add(new LivroModel
                 {
-                    using (var reader = command.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            var livro = new LivroModel
-                            {
-                                Id = reader.GetInt32("Id"),
-                                Isbn = reader.GetString("Isbn"),
-                                Nome = reader.GetString("Nome"),
-                                Descricao = reader.IsDBNull(reader.GetOrdinal("Descricao")) ? null : reader.GetString("Descricao"),
-                                Valor = reader.GetDecimal("Valor")
-                            };
-                            livros.Add(livro);
-                        }
-                    }
-                }
+                    Id = reader.GetInt32("id"),
+                    Isbn = reader.GetString("isbn"),
+                    Nome = reader.GetString("nome"),
+                    Descricao = reader.IsDBNull(reader.GetOrdinal("descricao")) ? null : reader.GetString("descricao"),
+                    Valor = reader.GetDecimal("valor")
+                });
             }
+
             return livros;
         }
+
+        public bool Atualizar(LivroModel livro)
+        {
+            using var conexao = new MySqlConnection(_connectionString);
+            conexao.Open();
+
+            var sql = "UPDATE tbLivro SET isbn = @isbn, nome = @nome, descricao = @descricao, valor = @valor WHERE id = @id";
+            using var cmd = new MySqlCommand(sql, conexao);
+            cmd.Parameters.AddWithValue("@isbn", livro.Isbn);
+            cmd.Parameters.AddWithValue("@nome", livro.Nome);
+            cmd.Parameters.AddWithValue("@descricao", (object?)livro.Descricao ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@valor", livro.Valor);
+            cmd.Parameters.AddWithValue("@id", livro.Id);
+
+            return cmd.ExecuteNonQuery() > 0;
+        }
+
         public bool IsbnExiste(string isbn)
         {
             using var conexao = new MySqlConnection(_connectionString);
             conexao.Open();
 
-            var sql = "SELECT COUNT(*) FROM livro WHERE isbn = @isbn";
+            var sql = "SELECT COUNT(*) FROM tbLivro WHERE isbn = @isbn";
             using var cmd = new MySqlCommand(sql, conexao);
             cmd.Parameters.AddWithValue("@isbn", isbn);
 
