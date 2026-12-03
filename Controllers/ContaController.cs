@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication;
+﻿
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -19,83 +20,117 @@ namespace projetoAvaliativoCidade.Controllers
         }
 
         [HttpGet]
-        public IActionResult Regsiter() => View();
-
-        public async Task<IActionResult> Register(string nome, string email, string senha)
+        public IActionResult CriarConta()
         {
-            if(string.IsNullOrWhiteSpace(nome) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(senha))
-            {
-                ViewBag.Erro("Preencha todos os campos");
-                return View();
-            }
-
-            var usuarioExistente = await _usuarioRepositorio.BuscarEmail(email);
-
-            if(email != null)
-            {
-                ViewBag.Erro("Esse email ja existe");
-            }
-
-            var novoUsuario = new UsuarioModel { Nome = nome, Email = email };
-
-            var sucesso = await _usuarioRepositorio.Cadastrar(novoUsuario, senha);
-
-            if (sucesso)
-            {
-                TempData["sucesso"] = "Cadastro realizado com sucesso";
-                return RedirectToAction(nameof(Login));
-            }
-
-            ViewBag.Erro = "Erro ao cadastrar usuário.";
             return View();
         }
 
+        [HttpPost]
+        public async Task<IActionResult> CriarConta(CadastroViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var usuarioExistente = await _usuarioRepositorio.BuscarEmail(model.Email);
+
+            if (usuarioExistente != null)
+            {
+                ModelState.AddModelError("Email", "Esse e-mail já está cadastrado.");
+                return View(model);
+            }
+
+            var novoUsuario = new UsuarioModel
+            {
+                Nome = model.Nome,
+                Email = model.Email
+            };
+
+            var sucesso = await _usuarioRepositorio.Cadastrar(novoUsuario, model.Senha);
+
+            if (sucesso)
+            {
+                TempData["sucesso"] = "Cadastro realizado com sucesso!";
+                return RedirectToAction(nameof(Login));
+            }
+
+            ModelState.AddModelError(string.Empty, "Erro ao cadastrar usuário.");
+            return View(model);
+        }
+
         [HttpGet]
-        public IActionResult Login() => View();
+        public IActionResult Login()
+        {
+            return View();
+        }
 
         [HttpPost]
         public async Task<IActionResult> Login(LoginModel model)
         {
             if (!ModelState.IsValid)
+            {
                 return View(model);
+            }
 
             var usuario = await _usuarioRepositorio.BuscarEmail(model.Email);
+
             if (usuario == null)
             {
-                ModelState.AddModelError(string.Empty, "E-mail inválido");
+                ModelState.AddModelError(string.Empty, "E-mail ou senha inválidos.");
+                return View(model);
             }
 
             var passwordHasher = new PasswordHasher<UsuarioModel>();
-            var resultado = passwordHasher.VerifyHashedPassword(usuario, usuario.SenhaHash, model.Senha);
 
-            if(resultado == PasswordVerificationResult.Failed)
+            var resultado = passwordHasher.VerifyHashedPassword(
+                usuario,
+                usuario.SenhaHash,
+                model.Senha
+            );
+
+            if (resultado == PasswordVerificationResult.Failed)
             {
-                ModelState.AddModelError(string.Empty, "Senha inválida");
-                return View();
+                ModelState.AddModelError(string.Empty, "E-mail ou senha inválidos.");
+                return View(model);
             }
 
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Email, usuario.Email),
                 new Claim(ClaimTypes.Name, usuario.Nome),
-                new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
+                new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString())
             };
 
-            var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity));
+            var claimsIdentity = new ClaimsIdentity(
+                claims,
+                CookieAuthenticationDefaults.AuthenticationScheme
+            );
+
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(claimsIdentity)
+            );
+
             return RedirectToAction(nameof(Index));
         }
+
         [Authorize]
         [HttpGet]
         public IActionResult Index()
-        { 
+        {
             return View();
         }
+
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> Logout()
         {
-            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return RedirectToAction(nameof(Logout));
+            await HttpContext.SignOutAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme
+            );
+
+            return RedirectToAction(nameof(Login));
         }
     }
 }

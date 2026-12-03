@@ -1,19 +1,26 @@
-CREATE DATABASE IF NOT EXISTS dbLivraria;
+create database dblivraria;
+use dblivraria;
 
-USE dbLivraria;
-
-CREATE TABLE tbLogin(
-	id INT AUTO_INCREMENT PRIMARY KEY,
-    nome VARCHAR(100) NOT NULL,
-    email VARCHAR(120) UNIQUE NULL,
-    senha VARCHAR(12) NOT NULL,
-    senhaHash VARCHAR(100) NOT NULL
+create table login (
+    id int primary key auto_increment,
+    nome varchar(150) not null,
+    email varchar(150) not null unique,
+    senha varchar(255) null,
+    senhahash varchar(255) not null
 );
 
-CREATE TABLE tbLivro(
-	id INT AUTO_INCREMENT PRIMARY KEY,
-    isbn VARCHAR(100) NOT NULL UNIQUE,
-    nome VARCHAR(100) NOT NULL,
-    descricao VARCHAR(120) NOT NULL,
-    valor DECIMAL(10, 2)
+
+create table livro (
+    id int primary key auto_increment,
+    isbn varchar(20) not null unique,
+    nome varchar(200) not null,
+    descricao text,
+    valor decimal(10,2) not null
 );
+
+show tables;
+describe login;
+describe livro;
+
+select * from login;
+select * from livro;
