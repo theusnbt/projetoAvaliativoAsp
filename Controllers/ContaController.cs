@@ -112,7 +112,7 @@ namespace projetoAvaliativoCidade.Controllers
                 new ClaimsPrincipal(claimsIdentity)
             );
 
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction("Cadastrar", "Livro");
         }
 
         [Authorize]
